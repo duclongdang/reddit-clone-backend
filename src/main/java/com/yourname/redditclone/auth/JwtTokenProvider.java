@@ -88,4 +88,8 @@ public class JwtTokenProvider {
   public String getSubject(String token) {
     return parseClaims(token).map(Claims::getSubject).orElse(null);
   }
+
+  public long getAccessTokenExpirationMs() {
+    return accessTokenExpirationMs;
+  }
 }

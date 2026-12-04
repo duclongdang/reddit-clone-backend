@@ -1,5 +1,6 @@
 package com.yourname.redditclone.auth;
 
+import com.yourname.redditclone.common.EmailUtils;
 import com.yourname.redditclone.domain.user.SocialAccount;
 import com.yourname.redditclone.domain.user.SocialAccountRepository;
 import com.yourname.redditclone.domain.user.User;
@@ -47,7 +48,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
     String providerId = Objects.toString(attributes.get(userNameAttributeName), null);
 
     // Common attributes for Google: sub, email, email_verified, name, picture
-    String email = Objects.toString(attributes.get("email"), null);
+    String email = EmailUtils.normalize(Objects.toString(attributes.get("email"), null));
     boolean emailVerified = Boolean.TRUE.equals(attributes.get("email_verified"));
 
     if (providerId == null || providerId.isBlank()) {

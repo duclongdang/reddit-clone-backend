@@ -1,5 +1,6 @@
 package com.yourname.redditclone.auth;
 
+import com.yourname.redditclone.common.EmailUtils;
 import com.yourname.redditclone.domain.user.SocialAccount;
 import com.yourname.redditclone.domain.user.SocialAccountRepository;
 import com.yourname.redditclone.domain.user.User;
@@ -38,7 +39,7 @@ public class CustomOidcUserService extends OidcUserService {
     Map<String, Object> attributes = oidcUser.getAttributes();
     String provider = userRequest.getClientRegistration().getRegistrationId().toUpperCase();
     String providerId = oidcUser.getSubject();
-    String email = oidcUser.getEmail();
+    String email = EmailUtils.normalize(oidcUser.getEmail());
 
     if (providerId == null || providerId.isBlank()) {
       throw oauthError("Provider did not return a user id");

@@ -1,13 +1,22 @@
 package com.yourname.redditclone.auth;
 
+import com.yourname.redditclone.common.EmailUtils;
 import com.yourname.redditclone.domain.user.User;
+import com.yourname.redditclone.domain.user.UserProfile;
+import com.yourname.redditclone.domain.user.UserProfileRepository;
 import com.yourname.redditclone.domain.user.UserRepository;
+import com.yourname.redditclone.dto.request.RegisterUserRequest;
+import com.yourname.redditclone.dto.response.AuthResponse;
+import com.yourname.redditclone.dto.response.UserResponse;
+import com.yourname.redditclone.exception.BusinessException;
+import com.yourname.redditclone.exception.ErrorCode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,14 +26,20 @@ public class AuthService {
   private final JwtTokenProvider jwtTokenProvider;
   private final RefreshTokenRepository refreshTokenRepository;
   private final UserRepository userRepository;
+  private final PasswordEncoder passwordEncoder;
+  private final UserProfileRepository userProfileRepository;
 
   public AuthService(
       JwtTokenProvider jwtTokenProvider,
       RefreshTokenRepository refreshTokenRepository,
-      UserRepository userRepository) {
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      UserProfileRepository userProfileRepository) {
     this.jwtTokenProvider = jwtTokenProvider;
     this.refreshTokenRepository = refreshTokenRepository;
     this.userRepository = userRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.userProfileRepository = userProfileRepository;
   }
 
   @Transactional
@@ -83,6 +98,40 @@ public class AuthService {
 
   private ResponseStatusException unauthorized(String message) {
     return new ResponseStatusException(HttpStatus.UNAUTHORIZED, message);
+  }
+
+  @Transactional
+  public AuthResponse register(RegisterUserRequest request) {
+
+    String email = EmailUtils.normalize(request.email().trim());
+    String username = request.username().trim();
+
+    if (userRepository.existsByEmail(email)) {
+      throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
+    }
+    if (userRepository.existsByUsernameIgnoreCase(username)) {
+      throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
+    }
+
+    User user = new User();
+    user.setEmail(email);
+    user.setUsername(username);
+    user.setPasswordHash(passwordEncoder.encode(request.password()));
+    userRepository.save(user);
+
+    UserProfile userProfile = new UserProfile();
+    userProfile.setDisplayName(username);
+    userProfile.setUser(user);
+    userProfileRepository.save(userProfile);
+
+    TokenPair tokens = issueTokens(user);
+
+    return new AuthResponse(
+        tokens.accessToken(),
+        tokens.refreshToken(),
+        "Bearer",
+        jwtTokenProvider.getAccessTokenExpirationMs() / 1000,
+        UserResponse.from(user, userProfile));
   }
 
   public record TokenPair(String accessToken, String refreshToken) {}
